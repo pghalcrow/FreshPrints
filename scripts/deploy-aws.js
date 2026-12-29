@@ -3,7 +3,10 @@ const { resolve } = require('path');
 const { spawnSync } = require('child_process');
 
 // Fresh Prints has its own IAM user; its keys live in the "freshprints" AWS CLI profile.
-process.env.AWS_PROFILE = process.env.AWS_PROFILE || 'freshprints';
+// GitHub Actions has no profiles; it supplies credentials through environment variables instead.
+if (!process.env.AWS_ACCESS_KEY_ID) {
+  process.env.AWS_PROFILE = process.env.AWS_PROFILE || 'freshprints';
+}
 
 const bucket = process.env.AWS_DEPLOY_BUCKET || 'realfreshprints.com';
 const region = process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || 'us-east-2';
