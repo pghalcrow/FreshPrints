@@ -1,6 +1,7 @@
 import json
 import boto3
 import os
+import re
 import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -19,6 +20,19 @@ GMAIL_PASSWORD = os.environ.get('GMAIL_PASSWORD')
 FRONTEND_BASE_URL = os.environ.get('FRONTEND_BASE_URL')
 PRESIGNED_EXPIRATION = int(os.environ.get('PRESIGNED_EXPIRATION', 7*24*60*60))
 RECAPTCHA_SECRET_KEY = os.environ.get('RECAPTCHA_SECRET_KEY')
+
+# Upload types we accept, and the extension to store when the file name has an unexpected one
+ALLOWED_TYPES = {
+    "application/pdf": ".pdf",
+    "image/png": ".png",
+    "image/jpeg": ".jpg",
+    "image/jpg": ".jpg",
+}
+ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg"}
+REQUIRED_FIELDS = ("firstName", "lastName", "company", "email", "phone", "quantity", "size")
+EMAIL_PATTERN = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
+MAX_FIELD_LENGTH = 200
+HONEYPOT_FIELD = "extraNotes"  # hidden in the form; only bots fill it in
 
 # Brand colors
 colors = {
@@ -112,7 +126,7 @@ def send_email(file_name, file_key, first_name, last_name, company, email, phone
 
 
 def verify_recaptcha(token: str) -> bool:
-    """Verify reCAPTCHA token with Google's API, timeout after 3 seconds."""
+    """Verify reCAPTCHA token with Google's API. Returns False on any failure."""
     if not token:
         print("No reCAPTCHA token provided.")
         return False
@@ -124,7 +138,7 @@ def verify_recaptcha(token: str) -> bool:
     }
 
     try:
-        response = requests.post(url, data=payload, timeout=10)
+        response = requests.post(url, data=payload, timeout=5)  # must stay below the function's own 10s timeout
         result = response.json()
         print("reCAPTCHA verification response:", result)
         return result.get("success", False)
@@ -134,6 +148,12 @@ def verify_recaptcha(token: str) -> bool:
     except Exception as e:
         print("❌ Error verifying reCAPTCHA:", e)
         return False
+
+
+def reject(status, code, message):
+    """Refuse a request. The upload form retries a 403 once with a new token, and never retries a 400."""
+    print(f"❌ Rejected ({code}): {message}")
+    return {"statusCode": status, "body": json.dumps({"code": code, "message": message})}
 
 
 def lambda_handler(event, context):
@@ -149,29 +169,38 @@ def lambda_handler(event, context):
     else:
         body = event
 
+    if not isinstance(body, dict):
+        return reject(400, "invalid_request", "Invalid JSON body")
+
     action = body.get("action", "upload")
 
     if action == "upload":
         # --- Upload workflow ---
-        recaptcha_token = body.get("recaptchaToken", "")
-        if not verify_recaptcha(recaptcha_token):
-            print("❌ reCAPTCHA failed")
+        if body.get(HONEYPOT_FIELD):
+            return reject(400, "invalid_request", "Invalid submission")
 
-        file_name = body.get("fileName")
-        file_type = body.get("fileType", "application/octet-stream")
-        first_name = body.get("firstName", "")
-        last_name = body.get("lastName", "")
-        company = body.get("company", "")
-        quantity = body.get("quantity", "")
-        size = body.get("size", "")
-        email = body.get("email", "")
-        phone = body.get("phone", "")
+        file_name = str(body.get("fileName") or "").strip()
+        file_type = str(body.get("fileType") or "")
+        fields = {name: str(body.get(name) or "").strip()[:MAX_FIELD_LENGTH] for name in REQUIRED_FIELDS}
 
         if not file_name:
-            return {"statusCode": 400, "body": json.dumps({"message": "fileName is required"})}
+            return reject(400, "invalid_request", "fileName is required")
+        if file_type not in ALLOWED_TYPES:
+            return reject(400, "invalid_request", "Unsupported file type")
+        missing = [name for name, value in fields.items() if not value]
+        if missing:
+            return reject(400, "invalid_request", f"Missing required fields: {', '.join(missing)}")
+        if not EMAIL_PATTERN.fullmatch(fields["email"]):
+            return reject(400, "invalid_request", "Invalid email address")
+
+        # Last, because it calls Google and uses up the visitor's single-use token
+        if not verify_recaptcha(body.get("recaptchaToken", "")):
+            return reject(403, "captcha_failed", "reCAPTCHA verification failed")
 
         # Generate unique file key
-        ext = os.path.splitext(file_name)[1]
+        ext = os.path.splitext(file_name)[1].lower()
+        if ext not in ALLOWED_EXTENSIONS:
+            ext = ALLOWED_TYPES[file_type]
         unique_name = f"{datetime.utcnow().strftime('%Y%m%dT%H%M%S')}_{uuid.uuid4().hex}{ext}"
 
         # Presigned PUT URL for frontend upload
@@ -186,7 +215,10 @@ def lambda_handler(event, context):
             put_url = None
 
         # Send email to owner with frontend links (no presigned URL in email)
-        send_email(file_name, unique_name, first_name, last_name, company, email, phone, quantity, size)
+        send_email(
+            file_name[:MAX_FIELD_LENGTH], unique_name, fields["firstName"], fields["lastName"], fields["company"],
+            fields["email"], fields["phone"], fields["quantity"], fields["size"]
+        )
 
         return {
             "statusCode": 200,

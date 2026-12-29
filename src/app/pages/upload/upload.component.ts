@@ -33,10 +33,12 @@ export class UploadComponent {
   phone = '';
   quantity = '';
   size = '';
+  extraNotes = ''; // honeypot: hidden from people, the Lambda rejects submissions that fill it in
 
   @ViewChild(RecaptchaComponent) recaptcha!: RecaptchaComponent;
   siteKey = environment.recaptchaSiteKey;
   captchaExecuting = false;
+  private uploadUrlAttempts = 0;
 
   constructor(
     private http: HttpClient,
@@ -159,6 +161,7 @@ export class UploadComponent {
 
     this.uploadStatus = 'Verifying CAPTCHA...';
     this.isUploading = true;
+    this.uploadUrlAttempts = 0;
     this.captchaExecuting = true;
 
     try {
@@ -182,8 +185,6 @@ export class UploadComponent {
       return;
     }
 
-    console.log('✅ CAPTCHA resolved:', token);
-
     this.captchaExecuting = false;
 
     const payload = {
@@ -196,6 +197,7 @@ export class UploadComponent {
       phone: this.phone,
       quantity: this.quantity.trim(),
       size: this.size.trim(),
+      extraNotes: this.extraNotes,
       recaptchaToken: token
     };
 
@@ -240,7 +242,8 @@ export class UploadComponent {
 
 
   // ---------------- Backend requests ----------------
-  private requestUploadUrl(payload: any, attempt = 1): void {
+  private requestUploadUrl(payload: any): void {
+    const attempt = ++this.uploadUrlAttempts;
     this.http.post<{ uploadUrl: string; fileKey: string }>(
       'https://q6qu4gywcqxh4psjlosdhn3zeq0oewzx.lambda-url.us-east-2.on.aws/',   // update this line
       payload
@@ -249,20 +252,18 @@ export class UploadComponent {
       error: (err) => {
         console.error(`❌ Failed to get upload URL (attempt ${attempt}):`, err);
 
-        if (attempt < 2) {
-          // Only retry if no CAPTCHA execution is currently in progress
-          if (!this.captchaExecuting && this.recaptcha) {
-            this.uploadStatus = '⚠️ Retry: getting a new reCAPTCHA token...';
-            this.captchaExecuting = true;
-            this.recaptcha.execute(); // triggers onCaptchaResolved with a new token
-          } else {
-            console.warn('⚠️ Retry skipped because CAPTCHA execution is already in progress.');
-          }
-        } else {
-          this.uploadStatus = "❌ We couldn't start your upload. Please try again, or call us at (619) 500-1959.";
-          this.analytics.track('file_upload_failed', { stage: 'request_url' });
-          this.cleanupCaptcha();
+        // A 400 means the details were refused, so sending them again won't help.
+        if (attempt < 2 && err.status !== 400 && this.recaptcha) {
+          this.uploadStatus = 'Retrying...';
+          this.recaptcha.reset(); // tokens are single-use; clear the old one before asking for another
+          this.captchaExecuting = true;
+          this.recaptcha.execute(); // triggers onCaptchaResolved with a new token
+          return;
         }
+
+        this.uploadStatus = "❌ We couldn't start your upload. Please try again, or call us at (619) 500-1959.";
+        this.analytics.track('file_upload_failed', { stage: 'request_url' });
+        this.cleanupCaptcha();
       }
     });
   }
@@ -304,6 +305,7 @@ export class UploadComponent {
     this.phone = '';
     this.quantity = '';
     this.size = '';
+    this.extraNotes = '';
   }
 
   private cleanupCaptcha(): void {
