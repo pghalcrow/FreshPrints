@@ -164,7 +164,7 @@ Resources:
     Properties:
       FunctionName: freshprints-analytics-collect
       Description: Records page views from realfreshprints.com
-      Runtime: nodejs22.x
+      Runtime: nodejs24.x
       Handler: collect.handler
       Role: !GetAtt CollectRole.Arn
       MemorySize: 256
@@ -187,7 +187,7 @@ Resources:
     Properties:
       FunctionName: freshprints-analytics-api
       Description: Stats and user management API for realfreshprints.com/admin
-      Runtime: nodejs22.x
+      Runtime: nodejs24.x
       Handler: api.handler
       Role: !GetAtt ApiRole.Arn
       MemorySize: 512
