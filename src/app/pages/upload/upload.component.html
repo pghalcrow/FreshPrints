@@ -25,7 +25,9 @@
     <input #fileInput type="file" accept=".pdf,.png,.jpg,.jpeg" (change)="onFileSelected($event)" hidden />
     <p class="drop-hint">High-quality PDF only</p>
   </div>
-  <p class="page-status" *ngIf="pageStatus" role="alert">{{ pageStatus }}</p>
+  @if (pageStatus) {
+    <p class="page-status" role="alert">{{ pageStatus }}</p>
+  }
 
   <p class="call-cta">
     Prefer to talk it through? Call <a href="tel:6195001959">(619) 500-1959</a>
@@ -46,195 +48,208 @@
   </div>
 </section>
 
-<div class="form-overlay" *ngIf="showForm" (dragover)="$event.preventDefault()" (drop)="onDrop($event)">
-  <!-- Success -->
-  <div id="form-box" class="success-box" *ngIf="uploadComplete; else formTpl" role="status">
-    <button class="close-btn" type="button" (click)="closeForm()" aria-label="Close">&times;</button>
-    <svg class="success-icon" viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="10" />
-      <path d="m7.5 12.5 3 3 6-6.5" />
-    </svg>
-    <h2>Thanks, {{ submittedName }}!</h2>
-    <p>Your file is in. We'll review it and call you shortly to confirm the details.</p>
-    <button class="submit-btn" type="button" (click)="closeForm()">Done</button>
-  </div>
-
-  <ng-template #formTpl>
-    <form id="form-box" (ngSubmit)="onSubmit($event)" #uploadForm="ngForm" novalidate>
-      <div class="form-header">
-        <h2>Almost done</h2>
+@if (showForm) {
+  <div class="form-overlay" (dragover)="$event.preventDefault()" (drop)="onDrop($event)">
+    <!-- Success -->
+    @if (uploadComplete) {
+      <div id="form-box" class="success-box" role="status">
         <button class="close-btn" type="button" (click)="closeForm()" aria-label="Close">&times;</button>
-      </div>
-      <p class="form-sub">Tell us who you are and what you need so we can follow up on your file.</p>
-
-      <p class="form-notice">Fresh Prints serves businesses only. Please provide your company name to continue.</p>
-
-      <!-- File card -->
-      <div class="file-card" *ngIf="selectedFile">
-        <svg class="file-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />
-          <path d="M14 3v5h5" />
+        <svg class="success-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" />
+          <path d="m7.5 12.5 3 3 6-6.5" />
         </svg>
-        <div class="file-meta">
-          <span class="file-name">{{ selectedFile.name }}</span>
-          <span class="file-size">{{ formatFileSize(selectedFile.size) }}</span>
-        </div>
-        <button class="change-link" type="button" (click)="formFileInput.click()" [disabled]="isUploading">Change</button>
-        <input #formFileInput type="file" accept=".pdf,.png,.jpg,.jpeg" (change)="onFileSelected($event)" hidden />
+        <h2>Thanks, {{ submittedName }}!</h2>
+        <p>Your file is in. We'll review it and call you shortly to confirm the details.</p>
+        <button class="submit-btn" type="button" (click)="closeForm()">Done</button>
       </div>
-
-      <!-- Name Row -->
-      <div class="name-row">
-        <!-- First Name -->
+    } @else {
+      <form id="form-box" (ngSubmit)="onSubmit($event)" #uploadForm="ngForm" novalidate>
+        <div class="form-header">
+          <h2>Almost done</h2>
+          <button class="close-btn" type="button" (click)="closeForm()" aria-label="Close">&times;</button>
+        </div>
+        <p class="form-sub">Tell us who you are and what you need so we can follow up on your file.</p>
+        <p class="form-notice">Fresh Prints serves businesses only. Please provide your company name to continue.</p>
+        <!-- File card -->
+        @if (selectedFile) {
+          <div class="file-card">
+            <svg class="file-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />
+              <path d="M14 3v5h5" />
+            </svg>
+            <div class="file-meta">
+              <span class="file-name">{{ selectedFile.name }}</span>
+              <span class="file-size">{{ formatFileSize(selectedFile.size) }}</span>
+            </div>
+            <button class="change-link" type="button" (click)="formFileInput.click()" [disabled]="isUploading">Change</button>
+            <input #formFileInput type="file" accept=".pdf,.png,.jpg,.jpeg" (change)="onFileSelected($event)" hidden />
+          </div>
+        }
+        <!-- Name Row -->
+        <div class="name-row">
+          <!-- First Name -->
+          <div class="form-group">
+            <label for="firstName">First name <span class="req">*</span></label>
+            <input
+              type="text"
+              id="firstName"
+              [(ngModel)]="firstName"
+              name="firstName"
+              #firstNameCtrl="ngModel"
+              required
+              autocomplete="given-name"
+              [ngClass]="{ 'is-invalid': firstNameCtrl.invalid && firstNameCtrl.touched }"
+              (blur)="firstNameCtrl.control.markAsTouched()" />
+            @if (firstNameCtrl.invalid && firstNameCtrl.touched) {
+              <div class="error-message">First name is required.</div>
+            }
+          </div>
+          <!-- Last Name -->
+          <div class="form-group">
+            <label for="lastName">Last name <span class="req">*</span></label>
+            <input
+              type="text"
+              id="lastName"
+              [(ngModel)]="lastName"
+              name="lastName"
+              #lastNameCtrl="ngModel"
+              required
+              autocomplete="family-name"
+              [ngClass]="{ 'is-invalid': lastNameCtrl.invalid && lastNameCtrl.touched }"
+              (blur)="lastNameCtrl.control.markAsTouched()" />
+            @if (lastNameCtrl.invalid && lastNameCtrl.touched) {
+              <div class="error-message">Last name is required.</div>
+            }
+          </div>
+        </div>
+        <!-- Company -->
         <div class="form-group">
-          <label for="firstName">First name <span class="req">*</span></label>
+          <label for="company">Company <span class="req">*</span></label>
           <input
             type="text"
-            id="firstName"
-            [(ngModel)]="firstName"
-            name="firstName"
-            #firstNameCtrl="ngModel"
+            id="company"
+            [(ngModel)]="company"
+            name="company"
+            #companyCtrl="ngModel"
             required
-            autocomplete="given-name"
-            [ngClass]="{ 'is-invalid': firstNameCtrl.invalid && firstNameCtrl.touched }"
-            (blur)="firstNameCtrl.control.markAsTouched()" />
-          <div class="error-message" *ngIf="firstNameCtrl.invalid && firstNameCtrl.touched">First name is required.</div>
+            autocomplete="organization"
+            [ngClass]="{ 'is-invalid': companyCtrl.invalid && companyCtrl.touched }"
+            (blur)="companyCtrl.control.markAsTouched()" />
+          @if (companyCtrl.invalid && companyCtrl.touched) {
+            <div class="error-message">Company is required.</div>
+          }
         </div>
-
-        <!-- Last Name -->
+        <!-- Email -->
         <div class="form-group">
-          <label for="lastName">Last name <span class="req">*</span></label>
+          <label for="email">Email <span class="req">*</span></label>
           <input
-            type="text"
-            id="lastName"
-            [(ngModel)]="lastName"
-            name="lastName"
-            #lastNameCtrl="ngModel"
+            type="email"
+            id="email"
+            [(ngModel)]="email"
+            name="email"
+            #emailCtrl="ngModel"
             required
-            autocomplete="family-name"
-            [ngClass]="{ 'is-invalid': lastNameCtrl.invalid && lastNameCtrl.touched }"
-            (blur)="lastNameCtrl.control.markAsTouched()" />
-          <div class="error-message" *ngIf="lastNameCtrl.invalid && lastNameCtrl.touched">Last name is required.</div>
+            autocomplete="email"
+            pattern="[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$"
+            [ngClass]="{ 'is-invalid': emailCtrl.invalid && emailCtrl.touched }"
+            (blur)="emailCtrl.control.markAsTouched()" />
+          @if (emailCtrl.errors?.['required'] && emailCtrl.touched) {
+            <div class="error-message">Email is required.</div>
+          }
+          @if (emailCtrl.errors?.['pattern'] && emailCtrl.touched) {
+            <div class="error-message">
+              Please enter a valid email.
+            </div>
+          }
         </div>
-      </div>
-
-      <!-- Company -->
-      <div class="form-group">
-        <label for="company">Company <span class="req">*</span></label>
-        <input
-          type="text"
-          id="company"
-          [(ngModel)]="company"
-          name="company"
-          #companyCtrl="ngModel"
-          required
-          autocomplete="organization"
-          [ngClass]="{ 'is-invalid': companyCtrl.invalid && companyCtrl.touched }"
-          (blur)="companyCtrl.control.markAsTouched()" />
-        <div class="error-message" *ngIf="companyCtrl.invalid && companyCtrl.touched">Company is required.</div>
-      </div>
-
-      <!-- Email -->
-      <div class="form-group">
-        <label for="email">Email <span class="req">*</span></label>
-        <input
-          type="email"
-          id="email"
-          [(ngModel)]="email"
-          name="email"
-          #emailCtrl="ngModel"
-          required
-          autocomplete="email"
-          pattern="[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$"
-          [ngClass]="{ 'is-invalid': emailCtrl.invalid && emailCtrl.touched }"
-          (blur)="emailCtrl.control.markAsTouched()" />
-        <div class="error-message" *ngIf="emailCtrl.errors?.['required'] && emailCtrl.touched">Email is required.</div>
-        <div class="error-message" *ngIf="emailCtrl.errors?.['pattern'] && emailCtrl.touched">
-          Please enter a valid email.
-        </div>
-      </div>
-
-      <!-- Phone -->
-      <div class="form-group">
-        <label for="phone">Phone number <span class="req">*</span></label>
-        <input
-          type="tel"
-          id="phone"
-          maxlength="14"
-          [(ngModel)]="phone"
-          name="phone"
-          #phoneCtrl="ngModel"
-          required
-          autocomplete="tel-national"
-          (input)="formatPhone($event)"
-          (keypress)="allowOnlyNumbers($event)"
-          inputmode="numeric"
-          [ngClass]="{ 'is-invalid': phoneCtrl.touched && isPhoneInvalid() }"
-          (blur)="phoneCtrl.control.markAsTouched()" />
-        <div class="error-message" *ngIf="phoneCtrl.errors?.['required'] && phoneCtrl.touched">
-          Phone number is required.
-        </div>
-        <div class="error-message" *ngIf="phoneCtrl.touched && isPhoneInvalid()">Must be 10 digits.</div>
-      </div>
-
-      <!-- Specs Row -->
-      <div class="name-row">
-        <!-- Quantity -->
+        <!-- Phone -->
         <div class="form-group">
-          <label for="quantity">Quantity <span class="req">*</span></label>
+          <label for="phone">Phone number <span class="req">*</span></label>
           <input
-            type="text"
-            id="quantity"
-            [(ngModel)]="quantity"
-            name="quantity"
-            #quantityCtrl="ngModel"
+            type="tel"
+            id="phone"
+            maxlength="14"
+            [(ngModel)]="phone"
+            name="phone"
+            #phoneCtrl="ngModel"
             required
-            maxlength="100"
-            placeholder="e.g. 500"
-            [ngClass]="{ 'is-invalid': quantityCtrl.invalid && quantityCtrl.touched }"
-            (blur)="quantityCtrl.control.markAsTouched()" />
-          <div class="error-message" *ngIf="quantityCtrl.invalid && quantityCtrl.touched">Quantity is required.</div>
+            autocomplete="tel-national"
+            (input)="formatPhone($event)"
+            (keypress)="allowOnlyNumbers($event)"
+            inputmode="numeric"
+            [ngClass]="{ 'is-invalid': phoneCtrl.touched && isPhoneInvalid() }"
+            (blur)="phoneCtrl.control.markAsTouched()" />
+          @if (phoneCtrl.errors?.['required'] && phoneCtrl.touched) {
+            <div class="error-message">
+              Phone number is required.
+            </div>
+          }
+          @if (phoneCtrl.touched && isPhoneInvalid()) {
+            <div class="error-message">Must be 10 digits.</div>
+          }
         </div>
-
-        <!-- Final Size -->
-        <div class="form-group">
-          <label for="size">Final size <span class="req">*</span></label>
-          <input
-            type="text"
-            id="size"
-            [(ngModel)]="size"
-            name="size"
-            #sizeCtrl="ngModel"
-            required
-            maxlength="100"
-            placeholder='e.g. 24" x 36"'
-            [ngClass]="{ 'is-invalid': sizeCtrl.invalid && sizeCtrl.touched }"
-            (blur)="sizeCtrl.control.markAsTouched()" />
-          <div class="error-message" *ngIf="sizeCtrl.invalid && sizeCtrl.touched">Final size is required.</div>
+        <!-- Specs Row -->
+        <div class="name-row">
+          <!-- Quantity -->
+          <div class="form-group">
+            <label for="quantity">Quantity <span class="req">*</span></label>
+            <input
+              type="text"
+              id="quantity"
+              [(ngModel)]="quantity"
+              name="quantity"
+              #quantityCtrl="ngModel"
+              required
+              maxlength="100"
+              placeholder="e.g. 500"
+              [ngClass]="{ 'is-invalid': quantityCtrl.invalid && quantityCtrl.touched }"
+              (blur)="quantityCtrl.control.markAsTouched()" />
+            @if (quantityCtrl.invalid && quantityCtrl.touched) {
+              <div class="error-message">Quantity is required.</div>
+            }
+          </div>
+          <!-- Final Size -->
+          <div class="form-group">
+            <label for="size">Final size <span class="req">*</span></label>
+            <input
+              type="text"
+              id="size"
+              [(ngModel)]="size"
+              name="size"
+              #sizeCtrl="ngModel"
+              required
+              maxlength="100"
+              placeholder='e.g. 24" x 36"'
+              [ngClass]="{ 'is-invalid': sizeCtrl.invalid && sizeCtrl.touched }"
+              (blur)="sizeCtrl.control.markAsTouched()" />
+            @if (sizeCtrl.invalid && sizeCtrl.touched) {
+              <div class="error-message">Final size is required.</div>
+            }
+          </div>
         </div>
-      </div>
-
-      <!-- Honeypot: hidden from people, filled in by bots -->
-      <div class="extra-notes" aria-hidden="true">
-        <label for="extraNotes">Leave this field empty</label>
-        <input type="text" id="extraNotes" name="extraNotes" [(ngModel)]="extraNotes" tabindex="-1" autocomplete="off" />
-      </div>
-
-      <!-- Captcha -->
-      <re-captcha [siteKey]="siteKey" size="invisible" (resolved)="onCaptchaResolved($event)"> </re-captcha>
-
-      <!-- Status -->
-      <p class="form-status" *ngIf="statusIsError" role="alert">{{ statusText }}</p>
-
-      <!-- Submit -->
-      <button
-        id="btn-submit"
-        type="submit"
-        class="submit-btn"
-        [disabled]="uploadForm.invalid || !selectedFile || isUploading">
-        <span class="spinner" *ngIf="isUploading" aria-hidden="true"></span>
-        {{ isUploading ? 'Uploading…' : 'Upload File' }}
-      </button>
-    </form>
-  </ng-template>
-</div>
+        <!-- Honeypot: hidden from people, filled in by bots -->
+        <div class="extra-notes" aria-hidden="true">
+          <label for="extraNotes">Leave this field empty</label>
+          <input type="text" id="extraNotes" name="extraNotes" [(ngModel)]="extraNotes" tabindex="-1" autocomplete="off" />
+        </div>
+        <!-- Captcha -->
+        <re-captcha [siteKey]="siteKey" size="invisible" (resolved)="onCaptchaResolved($event)"> </re-captcha>
+        <!-- Status -->
+        @if (statusIsError) {
+          <p class="form-status" role="alert">{{ statusText }}</p>
+        }
+        <!-- Submit -->
+        <button
+          id="btn-submit"
+          type="submit"
+          class="submit-btn"
+          [disabled]="uploadForm.invalid || !selectedFile || isUploading">
+          @if (isUploading) {
+            <span class="spinner" aria-hidden="true"></span>
+          }
+          {{ isUploading ? 'Uploading…' : 'Upload File' }}
+        </button>
+      </form>
+    }
+  </div>
+}

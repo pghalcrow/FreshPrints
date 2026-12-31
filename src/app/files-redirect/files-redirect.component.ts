@@ -1,14 +1,16 @@
 import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 
 @Component({
   selector: 'app-files-redirect',
-  imports: [CommonModule],
+  imports: [],
   template: `
-    <p *ngIf="status">{{ status }}</p>
-  `,
+    @if (status) {
+      <p>{{ status }}</p>
+    }
+    `,
 })
 export class FilesRedirectComponent implements OnInit {
   status = 'Generating link...';
